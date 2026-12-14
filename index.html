@@ -1,0 +1,1737 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Pawon Jadul — Catatan Keuangan Warung</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Plus Jakarta Sans"', 'sans-serif'],
+            serif: ['"Fraunces"', 'serif'],
+          },
+          colors: {
+            krem: {
+              50: '#FDFBF7',
+              100: '#F7F1E5',
+              200: '#EDE0C9',
+              300: '#DFC7A1',
+            },
+            kayu: {
+              600: '#8C583A',
+              700: '#6F4229',
+              800: '#54301D',
+              900: '#3B2012',
+            },
+            daun: {
+              600: '#2E6F40',
+              700: '#225430',
+            },
+            bata: {
+              600: '#B83A2D',
+              700: '#942B20',
+            }
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    body {
+      background-color: #FDFBF7;
+      color: #3B2012;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+    /* Custom scrollbar lembut */
+    ::-webkit-scrollbar { width: 4px; height: 4px; }
+    ::-webkit-scrollbar-thumb { background: #DFC7A1; border-radius: 999px; }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col items-center selection:bg-amber-200">
+
+  <!-- ===================================================================== -->
+  <!-- KONFIGURASI SUPABASE (ISI BAGIAN INI DENGAN KUNCI PROYEK ANDA)        -->
+  <!-- ===================================================================== -->
+  <script>
+    const SUPABASE_URL = 'https://wanqxafckfcftvfxwxje.supabase.co/rest/v1/';
+    const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_cWGvOJuVwrm5y_QfB9mIHQ_vfsVCpWA';
+  </script>
+
+  <!-- TOAST NOTIFICATION -->
+  <div id="toast-container" class="fixed top-4 left-1/2 -translate-x-1/2 z-50 w-[92%] max-w-md pointer-events-none flex flex-col gap-2"></div>
+
+  <!-- MODAL KONFIRMASI HAPUS -->
+  <div id="confirm-modal" class="hidden fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-krem-50 border border-krem-300 rounded-2xl max-w-sm w-full p-5 shadow-xl">
+      <h3 class="font-serif text-lg font-bold text-kayu-900">Hapus Catatan?</h3>
+      <p id="confirm-modal-text" class="text-sm text-kayu-700 mt-1.5">Catatan yang dihapus tidak dapat dikembalikan.</p>
+      <div class="grid grid-cols-2 gap-3 mt-5">
+        <button id="confirm-cancel-btn" type="button" class="py-3 px-4 rounded-xl border border-krem-300 bg-white font-semibold text-kayu-800 active:scale-98">
+          Batal
+        </button>
+        <button id="confirm-ok-btn" type="button" class="py-3 px-4 rounded-xl bg-bata-600 hover:bg-bata-700 text-white font-semibold active:scale-98">
+          Ya, Hapus
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- HALAMAN LOGIN                                                         -->
+  <!-- ===================================================================== -->
+  <main id="login-view" class="hidden w-full max-w-md min-h-screen flex flex-col justify-center px-5 py-8">
+    <div class="bg-white border border-krem-200 rounded-3xl p-6 shadow-sm">
+      <div class="text-center mb-6">
+        <div class="w-14 h-14 mx-auto rounded-2xl bg-kayu-800 text-krem-50 flex items-center justify-center font-serif text-2xl font-bold shadow-inner">
+          PJ
+        </div>
+        <h1 class="font-serif text-2xl font-bold text-kayu-900 mt-3">Pawon Jadul</h1>
+        <p class="text-sm text-kayu-600 mt-1">Catatan Keuangan Warung Harian</p>
+      </div>
+
+      <div id="config-warning" class="hidden mb-4 p-3.5 rounded-xl bg-amber-50 border border-amber-300 text-xs text-amber-900">
+        <strong>Perhatian:</strong> Anda belum mengisi <code>SUPABASE_URL</code> dan <code>SUPABASE_PUBLISHABLE_KEY</code> di dalam file <code>index.html</code>.
+      </div>
+
+      <form id="login-form" class="space-y-4">
+        <div>
+          <label for="login-email" class="block text-sm font-semibold text-kayu-800 mb-1">Email Akun</label>
+          <input id="login-email" type="email" required autocomplete="email" placeholder="contoh: warung@pawonjadul.id"
+            class="w-full px-4 py-3.5 rounded-xl border border-krem-300 bg-krem-50/50 text-kayu-900 focus:outline-none focus:ring-2 focus:ring-kayu-600 text-base" />
+        </div>
+        <div>
+          <label for="login-password" class="block text-sm font-semibold text-kayu-800 mb-1">Kata Sandi</label>
+          <input id="login-password" type="password" required autocomplete="current-password" placeholder="Masukkan kata sandi"
+            class="w-full px-4 py-3.5 rounded-xl border border-krem-300 bg-krem-50/50 text-kayu-900 focus:outline-none focus:ring-2 focus:ring-kayu-600 text-base" />
+        </div>
+        <button id="login-submit-btn" type="submit"
+          class="w-full py-4 rounded-xl bg-kayu-800 hover:bg-kayu-900 text-krem-50 font-bold text-base shadow-sm transition active:scale-99 disabled:opacity-50">
+          Masuk ke Warung
+        </button>
+      </form>
+      <p class="text-xs text-center text-kayu-600 mt-5">
+        Akun dibuat oleh Pemilik melalui dasbor Supabase.
+      </p>
+    </div>
+  </main>
+
+  <!-- ===================================================================== -->
+  <!-- APLIKASI UTAMA (SETELAH LOGIN)                                        -->
+  <!-- ===================================================================== -->
+  <div id="app-view" class="hidden w-full max-w-md min-h-screen flex flex-col pb-24">
+
+    <!-- HEADER ATAS -->
+    <header class="sticky top-0 z-30 bg-krem-50/95 backdrop-blur-xs border-b border-krem-200 px-4 py-3 flex items-center justify-between">
+      <div>
+        <div class="flex items-center gap-2">
+          <h1 class="font-serif text-xl font-bold text-kayu-900">Pawon Jadul</h1>
+          <span id="role-badge" class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-krem-200 text-kayu-800">
+            Admin
+          </span>
+        </div>
+        <p id="header-date-label" class="text-xs text-kayu-600 mt-0.5">Memuat tanggal WIB...</p>
+      </div>
+      <button id="refresh-btn" type="button" title="Muat ulang data"
+        class="p-2.5 rounded-xl bg-white border border-krem-200 text-kayu-800 hover:bg-krem-100 active:scale-95">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+        </svg>
+      </button>
+    </header>
+
+    <!-- KONTEN UTAMA -->
+    <div class="flex-1 px-4 pt-4 space-y-4">
+
+      <!-- ================================================================= -->
+      <!-- TAB 1: HARI INI                                                   -->
+      <!-- ================================================================= -->
+      <section id="tab-hari-ini" class="space-y-4">
+
+        <!-- Pemilih Tanggal (Khusus Pemilik bisa pilih tanggal lampau) -->
+        <div class="bg-white border border-krem-200 rounded-2xl p-3.5 flex items-center justify-between gap-3">
+          <div>
+            <span class="text-xs font-semibold text-kayu-600 block">Tanggal Catatan (WIB)</span>
+            <span id="selected-date-human" class="text-sm font-bold text-kayu-900">Hari Ini</span>
+          </div>
+          <div id="owner-date-picker-wrap" class="hidden">
+            <input id="active-date-input" type="date"
+              class="px-3 py-2 rounded-xl border border-krem-300 bg-krem-50 text-sm font-semibold text-kayu-900 focus:outline-none focus:ring-2 focus:ring-kayu-600" />
+          </div>
+        </div>
+
+        <!-- Pengingat Modal Awal Belum Diisi -->
+        <div id="modal-reminder" class="hidden bg-amber-50 border border-amber-300 rounded-2xl p-3.5 flex items-start gap-3">
+          <span class="text-amber-700 font-bold text-lg leading-none">!</span>
+          <div class="text-xs text-amber-900">
+            <p class="font-bold">Modal awal belum diisi untuk tanggal ini.</p>
+            <p class="mt-0.5">Isi uang kembalian di laci agar hitungan <strong>Kas di Laci</strong> akurat. Penjualan tetap bisa dicatat.</p>
+          </div>
+        </div>
+
+        <!-- Kartu Modal Awal -->
+        <div class="bg-white border border-krem-200 rounded-2xl p-4 shadow-2xs">
+          <div class="flex items-center justify-between">
+            <div>
+              <p class="text-xs font-semibold text-kayu-600">Modal Awal (Uang Kembalian)</p>
+              <p id="opening-cash-display" class="text-xl font-bold text-kayu-900 tabular-nums mt-0.5">Belum diisi</p>
+            </div>
+            <button id="toggle-modal-form-btn" type="button"
+              class="px-3.5 py-2.5 rounded-xl bg-krem-100 hover:bg-krem-200 text-kayu-900 font-semibold text-xs border border-krem-300 active:scale-95">
+              Isi / Ubah
+            </button>
+          </div>
+
+          <form id="opening-cash-form" class="hidden mt-3 pt-3 border-t border-krem-200 space-y-3">
+            <div>
+              <label for="opening-cash-input" class="block text-xs font-semibold text-kayu-700 mb-1">Nominal Modal Awal (Rp, boleh 0)</label>
+              <input id="opening-cash-input" type="number" min="0" step="1" inputmode="numeric" required placeholder="Contoh: 100000"
+                class="w-full px-3.5 py-3 rounded-xl border border-krem-300 bg-krem-50 text-base font-bold text-kayu-900 tabular-nums focus:outline-none focus:ring-2 focus:ring-kayu-600" />
+            </div>
+            <div class="flex gap-2">
+              <button type="button" id="cancel-modal-form-btn" class="flex-1 py-2.5 rounded-xl border border-krem-300 text-xs font-semibold text-kayu-700">
+                Batal
+              </button>
+              <button id="save-modal-btn" type="submit" class="flex-1 py-2.5 rounded-xl bg-kayu-800 text-white text-xs font-bold disabled:opacity-50">
+                Simpan Modal
+              </button>
+            </div>
+          </form>
+        </div>
+
+        <!-- Filter Metode Bayar Ringkasan -->
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-bold text-kayu-700 uppercase tracking-wider">Ringkasan Keuangan</span>
+          <div class="inline-flex rounded-xl bg-krem-200/70 p-1 text-xs font-semibold">
+            <button type="button" data-summary-filter="semua" class="summary-filter-btn px-3 py-1.5 rounded-lg bg-kayu-800 text-white">Semua</button>
+            <button type="button" data-summary-filter="tunai" class="summary-filter-btn px-3 py-1.5 rounded-lg text-kayu-800">Tunai</button>
+            <button type="button" data-summary-filter="qris" class="summary-filter-btn px-3 py-1.5 rounded-lg text-kayu-800">QRIS</button>
+          </div>
+        </div>
+
+        <!-- 4 Kartu Ringkasan Utama -->
+        <div class="grid grid-cols-2 gap-3">
+          <div class="bg-white border border-krem-200 rounded-2xl p-3.5">
+            <span class="text-xs font-semibold text-kayu-600">Pemasukan</span>
+            <p id="card-income" class="text-lg font-bold text-daun-700 tabular-nums mt-1">Rp 0</p>
+          </div>
+          <div class="bg-white border border-krem-200 rounded-2xl p-3.5">
+            <span class="text-xs font-semibold text-kayu-600">Pengeluaran</span>
+            <p id="card-expense" class="text-lg font-bold text-bata-600 tabular-nums mt-1">Rp 0</p>
+          </div>
+          <div class="bg-white border border-krem-200 rounded-2xl p-3.5">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-semibold text-kayu-600">Selisih</span>
+              <span id="badge-tekor" class="hidden text-[10px] font-bold px-2 py-0.5 rounded-full bg-red-100 text-bata-700">Tekor</span>
+            </div>
+            <p id="card-diff" class="text-lg font-bold text-kayu-900 tabular-nums mt-1">Rp 0</p>
+          </div>
+          <div class="bg-kayu-900 text-krem-50 rounded-2xl p-3.5 shadow-xs">
+            <span class="text-xs font-medium text-krem-200">Kas di Laci (Tunai)</span>
+            <p id="card-drawer" class="text-lg font-bold text-white tabular-nums mt-1">Rp 0</p>
+          </div>
+        </div>
+
+        <!-- Tombol Aksi Utama: + Penjualan & + Pengeluaran -->
+        <div class="grid grid-cols-2 gap-3 pt-1">
+          <button id="open-sale-btn" type="button"
+            class="py-4 px-3 rounded-2xl bg-daun-600 hover:bg-daun-700 text-white font-bold text-base shadow-sm flex items-center justify-center gap-2 active:scale-98">
+            <span class="text-xl leading-none">+</span> Penjualan
+          </button>
+          <button id="open-expense-btn" type="button"
+            class="py-4 px-3 rounded-2xl bg-bata-600 hover:bg-bata-700 text-white font-bold text-base shadow-sm flex items-center justify-center gap-2 active:scale-98">
+            <span class="text-xl leading-none">+</span> Pengeluaran
+          </button>
+        </div>
+
+        <!-- Daftar Transaksi Singkat Hari Terpilih -->
+        <div class="pt-2">
+          <div class="flex items-center justify-between mb-2">
+            <h2 class="font-serif text-base font-bold text-kayu-900">Catatan Tanggal Ini</h2>
+            <span id="today-count-label" class="text-xs text-kayu-600">0 catatan</span>
+          </div>
+          <div id="today-transactions-list" class="space-y-2.5"></div>
+        </div>
+      </section>
+
+      <!-- ================================================================= -->
+      <!-- TAB 2: RIWAYAT & REKAP                                            -->
+      <!-- ================================================================= -->
+      <section id="tab-riwayat" class="hidden space-y-4">
+
+        <!-- Rekap Periode (Khusus Pemilik) -->
+        <div id="owner-recap-section" class="hidden space-y-3">
+          <h2 class="font-serif text-lg font-bold text-kayu-900">Rekap Penjualan Pemilik</h2>
+          <div class="grid grid-cols-2 gap-3">
+            <div class="bg-white border border-krem-200 rounded-2xl p-3.5">
+              <span class="text-xs font-semibold text-kayu-600">7 Hari Terakhir</span>
+              <p class="text-xs text-daun-700 font-bold mt-1 tabular-nums">Masuk: <span id="recap-7d-in">Rp 0</span></p>
+              <p class="text-xs text-bata-600 font-bold tabular-nums">Keluar: <span id="recap-7d-out">Rp 0</span></p>
+              <p class="text-sm font-extrabold text-kayu-900 mt-1 pt-1 border-t border-krem-100 tabular-nums">
+                Selisih: <span id="recap-7d-diff">Rp 0</span>
+              </p>
+            </div>
+            <div class="bg-white border border-krem-200 rounded-2xl p-3.5">
+              <span class="text-xs font-semibold text-kayu-600">Bulan Berjalan</span>
+              <p class="text-xs text-daun-700 font-bold mt-1 tabular-nums">Masuk: <span id="recap-month-in">Rp 0</span></p>
+              <p class="text-xs text-bata-600 font-bold tabular-nums">Keluar: <span id="recap-month-out">Rp 0</span></p>
+              <p class="text-sm font-extrabold text-kayu-900 mt-1 pt-1 border-t border-krem-100 tabular-nums">
+                Selisih: <span id="recap-month-diff">Rp 0</span>
+              </p>
+            </div>
+          </div>
+
+          <!-- Menu Terlaris -->
+          <div class="bg-white border border-krem-200 rounded-2xl p-3.5">
+            <h3 class="text-xs font-bold text-kayu-700 uppercase tracking-wider mb-2">Menu Terlaris (Bulan Ini)</h3>
+            <div id="top-menu-list" class="space-y-1.5 text-sm"></div>
+          </div>
+        </div>
+
+        <!-- Filter Riwayat -->
+        <div class="flex items-center justify-between pt-1">
+          <h2 class="font-serif text-lg font-bold text-kayu-900">Riwayat Transaksi</h2>
+          <div class="inline-flex rounded-xl bg-krem-200/70 p-1 text-xs font-semibold">
+            <button type="button" data-history-filter="semua" class="history-filter-btn px-3 py-1.5 rounded-lg bg-kayu-800 text-white">Semua</button>
+            <button type="button" data-history-filter="tunai" class="history-filter-btn px-3 py-1.5 rounded-lg text-kayu-800">Tunai</button>
+            <button type="button" data-history-filter="qris" class="history-filter-btn px-3 py-1.5 rounded-lg text-kayu-800">QRIS</button>
+          </div>
+        </div>
+
+        <p id="admin-history-note" class="hidden text-xs text-kayu-600 bg-krem-100 px-3 py-2 rounded-xl">
+          Sebagai Admin, Anda melihat transaksi hari ini dan hanya dapat mengubah/menghapus catatan Anda sendiri.
+        </p>
+
+        <div id="history-grouped-list" class="space-y-4"></div>
+      </section>
+
+      <!-- ================================================================= -->
+      <!-- TAB 3: KELOLA MENU                                                -->
+      <!-- ================================================================= -->
+      <section id="tab-menu" class="hidden space-y-4">
+        <div class="flex items-center justify-between">
+          <div>
+            <h2 class="font-serif text-lg font-bold text-kayu-900">Daftar Menu Jajanan</h2>
+            <p class="text-xs text-kayu-600">Perubahan harga tidak memengaruhi riwayat lama.</p>
+          </div>
+          <button id="open-menu-modal-btn" type="button"
+            class="px-3.5 py-2.5 rounded-xl bg-kayu-800 text-white font-bold text-xs shadow-xs active:scale-95">
+            + Menu Baru
+          </button>
+        </div>
+
+        <div id="menu-list-container" class="space-y-2.5"></div>
+      </section>
+
+      <!-- ================================================================= -->
+      <!-- TAB 4: AKUN & EKSPOR                                              -->
+      <!-- ================================================================= -->
+      <section id="tab-akun" class="hidden space-y-4">
+        <div class="bg-white border border-krem-200 rounded-2xl p-4 space-y-2">
+          <span class="text-xs font-semibold text-kayu-600">Informasi Pengguna</span>
+          <p id="account-name" class="text-lg font-bold text-kayu-900">-</p>
+          <p id="account-email" class="text-sm text-kayu-600">-</p>
+          <div class="pt-1">
+            <span id="account-role-label" class="inline-block text-xs font-bold px-3 py-1 rounded-full bg-krem-200 text-kayu-900">
+              Peran: -
+            </span>
+          </div>
+        </div>
+
+        <!-- Ekspor CSV (Khusus Pemilik) -->
+        <div id="owner-export-card" class="hidden bg-white border border-krem-200 rounded-2xl p-4 space-y-3">
+          <div>
+            <h3 class="font-serif text-base font-bold text-kayu-900">Cadangan Data (Ekspor CSV)</h3>
+            <p class="text-xs text-kayu-600 mt-0.5">Unduh seluruh catatan penjualan, pengeluaran, dan modal awal untuk dibuka di Excel atau Google Sheets.</p>
+          </div>
+          <div class="grid grid-cols-1 gap-2.5">
+            <button id="export-transactions-csv-btn" type="button"
+              class="w-full py-3.5 px-4 rounded-xl bg-daun-600 hover:bg-daun-700 text-white font-bold text-sm flex items-center justify-center gap-2 active:scale-98">
+              Unduh CSV Transaksi (Penjualan & Pengeluaran)
+            </button>
+            <button id="export-opening-csv-btn" type="button"
+              class="w-full py-3 px-4 rounded-xl bg-krem-100 hover:bg-krem-200 border border-krem-300 text-kayu-900 font-semibold text-sm active:scale-98">
+              Unduh CSV Modal Awal Harian
+            </button>
+          </div>
+        </div>
+
+        <button id="logout-btn" type="button"
+          class="w-full py-4 rounded-2xl bg-white border border-bata-600 text-bata-600 hover:bg-red-50 font-bold text-base active:scale-98">
+          Keluar dari Akun
+        </button>
+      </section>
+
+    </div>
+
+    <!-- NAVIGASI TAB BAWAH (MOBILE-FIRST) -->
+    <nav class="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-md bg-white/95 backdrop-blur-xs border-t border-krem-200 px-2 py-1.5 grid grid-cols-4 z-30">
+      <button type="button" data-tab="hari-ini" class="nav-tab-btn flex flex-col items-center py-1.5 rounded-xl text-kayu-900 font-bold">
+        <svg class="w-5 h-5 mb-0.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"/></svg>
+        <span class="text-[11px]">Hari Ini</span>
+      </button>
+      <button type="button" data-tab="riwayat" class="nav-tab-btn flex flex-col items-center py-1.5 rounded-xl text-kayu-600 font-medium">
+        <svg class="w-5 h-5 mb-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"/></svg>
+        <span class="text-[11px]">Riwayat</span>
+      </button>
+      <button type="button" data-tab="menu" class="nav-tab-btn flex flex-col items-center py-1.5 rounded-xl text-kayu-600 font-medium">
+        <svg class="w-5 h-5 mb-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"/></svg>
+        <span class="text-[11px]">Menu</span>
+      </button>
+      <button type="button" data-tab="akun" class="nav-tab-btn flex flex-col items-center py-1.5 rounded-xl text-kayu-600 font-medium">
+        <svg class="w-5 h-5 mb-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"/></svg>
+        <span class="text-[11px]">Akun</span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- BOTTOM SHEET MODAL: FORM PENJUALAN (TAMBAH / UBAH)                    -->
+  <!-- ===================================================================== -->
+  <div id="sale-modal" class="hidden fixed inset-0 z-40 bg-black/50 backdrop-blur-xs flex items-end sm:items-center justify-center">
+    <div class="bg-krem-50 w-full max-w-md rounded-t-3xl sm:rounded-3xl p-5 max-h-[92vh] overflow-y-auto shadow-2xl border-t border-krem-300">
+      <div class="flex items-center justify-between mb-4">
+        <h3 id="sale-modal-title" class="font-serif text-xl font-bold text-kayu-900">Catat Penjualan</h3>
+        <button type="button" id="close-sale-modal" class="p-2 rounded-xl bg-krem-200/70 text-kayu-900 font-bold text-sm">Tutup</button>
+      </div>
+
+      <form id="sale-form" class="space-y-4">
+        <input type="hidden" id="sale-edit-id" />
+
+        <!-- Tanggal (Hanya muncul untuk Pemilik) -->
+        <div id="sale-date-wrap" class="hidden">
+          <label for="sale-date" class="block text-xs font-bold text-kayu-800 mb-1">Tanggal Transaksi (WIB)</label>
+          <input id="sale-date" type="date" required
+            class="w-full px-3.5 py-3 rounded-xl border border-krem-300 bg-white text-sm font-semibold text-kayu-900" />
+        </div>
+
+        <!-- Pilih Menu -->
+        <div>
+          <label for="sale-menu-select" class="block text-xs font-bold text-kayu-800 mb-1">Pilih Jajanan</label>
+          <select id="sale-menu-select"
+            class="w-full px-3.5 py-3.5 rounded-xl border border-krem-300 bg-white text-base font-semibold text-kayu-900 focus:outline-none focus:ring-2 focus:ring-daun-600">
+          </select>
+        </div>
+
+        <!-- Nama Item Lain (Jika memilih "__other__") -->
+        <div id="sale-other-name-wrap" class="hidden">
+          <label for="sale-other-name" class="block text-xs font-bold text-kayu-800 mb-1">Nama Item di Luar Menu</label>
+          <input id="sale-other-name" type="text" placeholder="Contoh: Donat Kampung"
+            class="w-full px-3.5 py-3 rounded-xl border border-krem-300 bg-white text-base text-kayu-900 focus:outline-none focus:ring-2 focus:ring-daun-600" />
+        </div>
+
+        <!-- Jumlah (Qty) -->
+        <div>
+          <label for="sale-qty" class="block text-xs font-bold text-kayu-800 mb-1">Jumlah (Pcs / Porsi)</label>
+          <div class="flex items-center gap-2">
+            <button type="button" id="qty-minus-btn" class="w-12 h-12 rounded-xl bg-krem-200 text-kayu-900 font-bold text-xl active:scale-95">-</button>
+            <input id="sale-qty" type="number" min="1" step="1" inputmode="numeric" value="1" required
+              class="flex-1 text-center py-3 rounded-xl border border-krem-300 bg-white text-lg font-bold text-kayu-900 tabular-nums focus:outline-none focus:ring-2 focus:ring-daun-600" />
+            <button type="button" id="qty-plus-btn" class="w-12 h-12 rounded-xl bg-krem-200 text-kayu-900 font-bold text-xl active:scale-95">+</button>
+          </div>
+        </div>
+
+        <!-- Harga Satuan & Opsi Ketik Harga Manual -->
+        <div class="bg-white border border-krem-200 rounded-2xl p-3.5 space-y-2.5">
+          <div class="flex items-center justify-between">
+            <label for="sale-unit-price" class="text-xs font-bold text-kayu-800">Harga Satuan (Rp)</label>
+            <label id="manual-price-toggle-wrap" class="inline-flex items-center gap-2 text-xs font-semibold text-kayu-700 cursor-pointer">
+              <input id="sale-manual-toggle" type="checkbox" class="w-4 h-4 rounded accent-kayu-800" />
+              Ketik harga manual
+            </label>
+          </div>
+          <input id="sale-unit-price" type="number" min="1" step="1" inputmode="numeric" required readonly
+            class="w-full px-3.5 py-3 rounded-xl border border-krem-300 bg-krem-100 text-base font-bold text-kayu-900 tabular-nums focus:outline-none focus:ring-2 focus:ring-daun-600" />
+          <p id="manual-price-hint" class="hidden text-[11px] text-amber-800">
+            Harga manual hanya berlaku untuk transaksi ini dan tidak mengubah harga menu utama.
+          </p>
+        </div>
+
+        <!-- Metode Bayar -->
+        <div>
+          <span class="block text-xs font-bold text-kayu-800 mb-1.5">Metode Pembayaran</span>
+          <div class="grid grid-cols-2 gap-2.5">
+            <label class="cursor-pointer">
+              <input type="radio" name="sale-payment" value="tunai" checked class="peer sr-only" />
+              <div class="py-3 px-4 rounded-xl border-2 border-krem-300 bg-white text-center font-bold text-sm text-kayu-700 peer-checked:border-daun-600 peer-checked:bg-green-50 peer-checked:text-daun-700">
+                Tunai
+              </div>
+            </label>
+            <label class="cursor-pointer">
+              <input type="radio" name="sale-payment" value="qris" class="peer sr-only" />
+              <div class="py-3 px-4 rounded-xl border-2 border-krem-300 bg-white text-center font-bold text-sm text-kayu-700 peer-checked:border-daun-600 peer-checked:bg-green-50 peer-checked:text-daun-700">
+                QRIS
+              </div>
+            </label>
+          </div>
+        </div>
+
+        <!-- Live Subtotal -->
+        <div class="bg-kayu-900 text-krem-50 rounded-2xl p-4 flex items-center justify-between">
+          <span class="text-sm font-medium text-krem-200">Total Subtotal</span>
+          <span id="sale-subtotal-preview" class="text-xl font-bold text-white tabular-nums">Rp 0</span>
+        </div>
+
+        <button id="save-sale-btn" type="submit"
+          class="w-full py-4 rounded-2xl bg-daun-600 hover:bg-daun-700 text-white font-bold text-base shadow-md active:scale-99 disabled:opacity-50">
+          Simpan Penjualan
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- BOTTOM SHEET MODAL: FORM PENGELUARAN (TAMBAH / UBAH)                  -->
+  <!-- ===================================================================== -->
+  <div id="expense-modal" class="hidden fixed inset-0 z-40 bg-black/50 backdrop-blur-xs flex items-end sm:items-center justify-center">
+    <div class="bg-krem-50 w-full max-w-md rounded-t-3xl sm:rounded-3xl p-5 max-h-[92vh] overflow-y-auto shadow-2xl border-t border-krem-300">
+      <div class="flex items-center justify-between mb-4">
+        <h3 id="expense-modal-title" class="font-serif text-xl font-bold text-kayu-900">Catat Pengeluaran</h3>
+        <button type="button" id="close-expense-modal" class="p-2 rounded-xl bg-krem-200/70 text-kayu-900 font-bold text-sm">Tutup</button>
+      </div>
+
+      <form id="expense-form" class="space-y-4">
+        <input type="hidden" id="expense-edit-id" />
+
+        <div id="expense-date-wrap" class="hidden">
+          <label for="expense-date" class="block text-xs font-bold text-kayu-800 mb-1">Tanggal Pengeluaran (WIB)</label>
+          <input id="expense-date" type="date" required
+            class="w-full px-3.5 py-3 rounded-xl border border-krem-300 bg-white text-sm font-semibold text-kayu-900" />
+        </div>
+
+        <div>
+          <label for="expense-desc" class="block text-xs font-bold text-kayu-800 mb-1">Keterangan Belanja</label>
+          <input id="expense-desc" type="text" required placeholder="Contoh: Beli minyak goreng & kulit lumpia"
+            class="w-full px-3.5 py-3.5 rounded-xl border border-krem-300 bg-white text-base text-kayu-900 focus:outline-none focus:ring-2 focus:ring-bata-600" />
+        </div>
+
+        <div>
+          <label for="expense-category" class="block text-xs font-bold text-kayu-800 mb-1">Kategori</label>
+          <select id="expense-category" required
+            class="w-full px-3.5 py-3.5 rounded-xl border border-krem-300 bg-white text-base font-semibold text-kayu-900 focus:outline-none focus:ring-2 focus:ring-bata-600">
+            <option value="Bahan Baku">Bahan Baku</option>
+            <option value="Kemasan">Kemasan</option>
+            <option value="Operasional">Operasional (Gas, Listrik, Es)</option>
+            <option value="Lain-lain">Lain-lain</option>
+          </select>
+        </div>
+
+        <div>
+          <label for="expense-amount" class="block text-xs font-bold text-kayu-800 mb-1">Nominal (Rp)</label>
+          <input id="expense-amount" type="number" min="1" step="1" inputmode="numeric" required placeholder="Contoh: 50000"
+            class="w-full px-3.5 py-3.5 rounded-xl border border-krem-300 bg-white text-lg font-bold text-kayu-900 tabular-nums focus:outline-none focus:ring-2 focus:ring-bata-600" />
+        </div>
+
+        <div>
+          <span class="block text-xs font-bold text-kayu-800 mb-1.5">Metode Pembayaran</span>
+          <div class="grid grid-cols-2 gap-2.5">
+            <label class="cursor-pointer">
+              <input type="radio" name="expense-payment" value="tunai" checked class="peer sr-only" />
+              <div class="py-3 px-4 rounded-xl border-2 border-krem-300 bg-white text-center font-bold text-sm text-kayu-700 peer-checked:border-bata-600 peer-checked:bg-red-50 peer-checked:text-bata-700">
+                Tunai
+              </div>
+            </label>
+            <label class="cursor-pointer">
+              <input type="radio" name="expense-payment" value="qris" class="peer sr-only" />
+              <div class="py-3 px-4 rounded-xl border-2 border-krem-300 bg-white text-center font-bold text-sm text-kayu-700 peer-checked:border-bata-600 peer-checked:bg-red-50 peer-checked:text-bata-700">
+                QRIS
+              </div>
+            </label>
+          </div>
+        </div>
+
+        <button id="save-expense-btn" type="submit"
+          class="w-full py-4 rounded-2xl bg-bata-600 hover:bg-bata-700 text-white font-bold text-base shadow-md active:scale-99 disabled:opacity-50">
+          Simpan Pengeluaran
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- BOTTOM SHEET MODAL: FORM MENU (TAMBAH / UBAH)                         -->
+  <!-- ===================================================================== -->
+  <div id="menu-modal" class="hidden fixed inset-0 z-40 bg-black/50 backdrop-blur-xs flex items-end sm:items-center justify-center">
+    <div class="bg-krem-50 w-full max-w-md rounded-t-3xl sm:rounded-3xl p-5 shadow-2xl border-t border-krem-300">
+      <div class="flex items-center justify-between mb-4">
+        <h3 id="menu-modal-title" class="font-serif text-xl font-bold text-kayu-900">Tambah Menu Baru</h3>
+        <button type="button" id="close-menu-modal" class="p-2 rounded-xl bg-krem-200/70 text-kayu-900 font-bold text-sm">Tutup</button>
+      </div>
+
+      <form id="menu-form" class="space-y-4">
+        <input type="hidden" id="menu-edit-id" />
+
+        <div>
+          <label for="menu-name" class="block text-xs font-bold text-kayu-800 mb-1">Nama Jajanan</label>
+          <input id="menu-name" type="text" required placeholder="Contoh: Tahu Walik"
+            class="w-full px-3.5 py-3.5 rounded-xl border border-krem-300 bg-white text-base text-kayu-900 focus:outline-none focus:ring-2 focus:ring-kayu-600" />
+        </div>
+
+        <div class="grid grid-cols-3 gap-3">
+          <div class="col-span-2">
+            <label for="menu-price" class="block text-xs font-bold text-kayu-800 mb-1">Harga Default (Rp)</label>
+            <input id="menu-price" type="number" min="1" step="1" inputmode="numeric" required placeholder="3000"
+              class="w-full px-3.5 py-3.5 rounded-xl border border-krem-300 bg-white text-base font-bold text-kayu-900 tabular-nums focus:outline-none focus:ring-2 focus:ring-kayu-600" />
+          </div>
+          <div>
+            <label for="menu-unit" class="block text-xs font-bold text-kayu-800 mb-1">Satuan</label>
+            <input id="menu-unit" type="text" required value="pcs" placeholder="pcs"
+              class="w-full px-3.5 py-3.5 rounded-xl border border-krem-300 bg-white text-base text-kayu-900 focus:outline-none focus:ring-2 focus:ring-kayu-600" />
+          </div>
+        </div>
+
+        <button id="save-menu-btn" type="submit"
+          class="w-full py-4 rounded-2xl bg-kayu-800 hover:bg-kayu-900 text-white font-bold text-base shadow-md active:scale-99 disabled:opacity-50">
+          Simpan Menu
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- LOGIKA JAVASCRIPT APLIKASI                                            -->
+  <!-- ===================================================================== -->
+  <script>
+    // 1. UTILITAS FORMAT & WAKTU WIB
+    function getWibTodayStr() {
+      const formatter = new Intl.DateTimeFormat('en-CA', {
+        timeZone: 'Asia/Jakarta',
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit'
+      });
+      return formatter.format(new Date()); // YYYY-MM-DD
+    }
+
+    function formatRupiah(num) {
+      const val = Math.round(Number(num) || 0);
+      const isNeg = val < 0;
+      const absFormatted = Math.abs(val).toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+      return (isNeg ? '-Rp ' : 'Rp ') + absFormatted;
+    }
+
+    function formatTanggalIndo(dateStr) {
+      if (!dateStr) return '-';
+      const [y, m, d] = dateStr.split('-').map(Number);
+      const dt = new Date(Date.UTC(y, m - 1, d));
+      return new Intl.DateTimeFormat('id-ID', {
+        timeZone: 'UTC',
+        weekday: 'long',
+        day: 'numeric',
+        month: 'long',
+        year: 'numeric'
+      }).format(dt);
+    }
+
+    function escapeHtml(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toast-container');
+      const el = document.createElement('div');
+      const colors = {
+        success: 'bg-daun-700 text-white border-daun-600',
+        error: 'bg-bata-700 text-white border-bata-600',
+        info: 'bg-kayu-900 text-krem-50 border-kayu-700'
+      };
+      el.className = `pointer-events-auto px-4 py-3 rounded-2xl shadow-lg border text-sm font-medium transition-all ${colors[type] || colors.info}`;
+      el.textContent = message;
+      container.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = '0';
+        setTimeout(() => el.remove(), 250);
+      }, 3200);
+    }
+
+    function askConfirm(text) {
+      return new Promise((resolve) => {
+        const modal = document.getElementById('confirm-modal');
+        document.getElementById('confirm-modal-text').textContent = text;
+        modal.classList.remove('hidden');
+
+        const okBtn = document.getElementById('confirm-ok-btn');
+        const cancelBtn = document.getElementById('confirm-cancel-btn');
+
+        const cleanup = (result) => {
+          modal.classList.add('hidden');
+          okBtn.removeEventListener('click', onOk);
+          cancelBtn.removeEventListener('click', onCancel);
+          resolve(result);
+        };
+        const onOk = () => cleanup(true);
+        const onCancel = () => cleanup(false);
+
+        okBtn.addEventListener('click', onOk);
+        cancelBtn.addEventListener('click', onCancel);
+      });
+    }
+
+    // 2. INISIALISASI SUPABASE CLIENT
+    const isConfigured = SUPABASE_URL.startsWith('https://') && !SUPABASE_URL.includes('ISI-PROJECT-ID');
+    let sb = null;
+    if (isConfigured && window.supabase) {
+      sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
+    }
+
+    // 3. STATE APLIKASI
+    const state = {
+      user: null,
+      profile: null, // { id, full_name, role }
+      profilesMap: {}, // uuid -> full_name
+      activeDate: getWibTodayStr(),
+      summaryFilter: 'semua',
+      historyFilter: 'semua',
+      menus: [],
+      openingCashList: [],
+      sales: [],
+      expenses: [],
+      activeTab: 'hari-ini'
+    };
+
+    function isOwner() {
+      return state.profile?.role === 'owner';
+    }
+
+    // 4. AUTENTIKASI & SESI
+    async function initApp() {
+      if (!sb) {
+        document.getElementById('login-view').classList.remove('hidden');
+        document.getElementById('config-warning').classList.remove('hidden');
+        return;
+      }
+
+      const { data: { session } } = await sb.auth.getSession();
+      if (session?.user) {
+        await onUserSignedIn(session.user);
+      } else {
+        showLoginView();
+      }
+
+      sb.auth.onAuthStateChange(async (event, session) => {
+        if (event === 'SIGNED_OUT') {
+          state.user = null;
+          state.profile = null;
+          showLoginView();
+        }
+      });
+    }
+
+    function showLoginView() {
+      document.getElementById('app-view').classList.add('hidden');
+      document.getElementById('login-view').classList.remove('hidden');
+    }
+
+    async function onUserSignedIn(user) {
+      state.user = user;
+      state.activeDate = getWibTodayStr();
+
+      // Ambil profil & daftar semua nama pencatat
+      const { data: profiles, error } = await sb.from('profiles').select('id, full_name, role');
+      if (error) {
+        showToast('Gagal memuat profil: ' + error.message, 'error');
+        return;
+      }
+
+      state.profilesMap = {};
+      (profiles || []).forEach(p => {
+        state.profilesMap[p.id] = p.full_name;
+        if (p.id === user.id) state.profile = p;
+      });
+
+      if (!state.profile) {
+        state.profile = { id: user.id, full_name: user.email, role: 'admin' };
+      }
+
+      setupRoleUI();
+      document.getElementById('login-view').classList.add('hidden');
+      document.getElementById('app-view').classList.remove('hidden');
+
+      await loadAllData();
+    }
+
+    function setupRoleUI() {
+      const owner = isOwner();
+      const wibToday = getWibTodayStr();
+
+      document.getElementById('header-date-label').textContent = formatTanggalIndo(wibToday) + ' (WIB)';
+      document.getElementById('role-badge').textContent = owner ? 'Pemilik' : 'Admin';
+      document.getElementById('role-badge').className = owner
+        ? 'text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-kayu-800 text-krem-50'
+        : 'text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-krem-200 text-kayu-800';
+
+      document.getElementById('account-name').textContent = state.profile.full_name;
+      document.getElementById('account-email').textContent = state.user.email;
+      document.getElementById('account-role-label').textContent = `Peran: ${owner ? 'Pemilik Warung' : 'Admin Kasir'}`;
+
+      // Kontrol tanggal & fitur khusus Pemilik
+      const dateInput = document.getElementById('active-date-input');
+      dateInput.max = wibToday;
+      dateInput.value = state.activeDate;
+
+      document.getElementById('owner-date-picker-wrap').classList.toggle('hidden', !owner);
+      document.getElementById('owner-recap-section').classList.toggle('hidden', !owner);
+      document.getElementById('owner-export-card').classList.toggle('hidden', !owner);
+      document.getElementById('admin-history-note').classList.toggle('hidden', owner);
+
+      // Date input di modal transaksi
+      ['sale-date', 'expense-date'].forEach(id => {
+        const el = document.getElementById(id);
+        el.max = wibToday;
+        el.value = state.activeDate;
+      });
+      document.getElementById('sale-date-wrap').classList.toggle('hidden', !owner);
+      document.getElementById('expense-date-wrap').classList.toggle('hidden', !owner);
+    }
+
+    // 5. AMBIL DATA DARI SUPABASE
+    async function loadAllData() {
+      if (!sb || !state.user) return;
+      try {
+        const [menuRes, modalRes, salesRes, expRes] = await Promise.all([
+          sb.from('menu_items').select('*').order('active', { ascending: false }).order('name', { ascending: true }),
+          sb.from('opening_cash').select('*').order('date', { ascending: false }),
+          sb.from('sales').select('*').order('date', { ascending: false }).order('created_at', { ascending: false }),
+          sb.from('expenses').select('*').order('date', { ascending: false }).order('created_at', { ascending: false })
+        ]);
+
+        if (menuRes.error) throw menuRes.error;
+        if (modalRes.error) throw modalRes.error;
+        if (salesRes.error) throw salesRes.error;
+        if (expRes.error) throw expRes.error;
+
+        state.menus = menuRes.data || [];
+        state.openingCashList = modalRes.data || [];
+        state.sales = salesRes.data || [];
+        state.expenses = expRes.data || [];
+
+        renderAll();
+      } catch (err) {
+        showToast('Gagal memuat data: ' + (err.message || 'Periksa internet'), 'error');
+      }
+    }
+
+    function renderAll() {
+      renderTodayTab();
+      renderHistoryTab();
+      renderMenuTab();
+    }
+
+    // 6. RENDER TAB HARI INI
+    function renderTodayTab() {
+      const targetDate = state.activeDate;
+      const wibToday = getWibTodayStr();
+      document.getElementById('selected-date-human').textContent =
+        targetDate === wibToday ? `Hari Ini (${formatTanggalIndo(targetDate)})` : formatTanggalIndo(targetDate);
+
+      // Modal Awal untuk tanggal aktif
+      const modalRecord = state.openingCashList.find(m => m.date === targetDate);
+      const reminderEl = document.getElementById('modal-reminder');
+      const modalDisplayEl = document.getElementById('opening-cash-display');
+
+      if (!modalRecord) {
+        reminderEl.classList.remove('hidden');
+        modalDisplayEl.textContent = 'Belum diisi';
+        modalDisplayEl.className = 'text-lg font-bold text-amber-700 mt-0.5';
+        document.getElementById('opening-cash-input').value = '';
+      } else {
+        reminderEl.classList.add('hidden');
+        modalDisplayEl.textContent = formatRupiah(modalRecord.amount);
+        modalDisplayEl.className = 'text-xl font-bold text-kayu-900 tabular-nums mt-0.5';
+        document.getElementById('opening-cash-input').value = modalRecord.amount;
+      }
+
+      // Filter transaksi tanggal aktif
+      const daySalesAll = state.sales.filter(s => s.date === targetDate);
+      const dayExpAll = state.expenses.filter(e => e.date === targetDate);
+
+      const filterFn = (item) => state.summaryFilter === 'semua' || item.payment_method === state.summaryFilter;
+      const filteredSales = daySalesAll.filter(filterFn);
+      const filteredExp = dayExpAll.filter(filterFn);
+
+      const totalIncome = filteredSales.reduce((acc, s) => acc + Number(s.subtotal), 0);
+      const totalExpense = filteredExp.reduce((acc, e) => acc + Number(e.amount), 0);
+      const diff = totalIncome - totalExpense;
+
+      // Kas di Laci selalu menghitung Tunai: Modal Awal + Penjualan Tunai - Pengeluaran Tunai
+      const openingAmount = modalRecord ? Number(modalRecord.amount) : 0;
+      const cashSales = daySalesAll.filter(s => s.payment_method === 'tunai').reduce((acc, s) => acc + Number(s.subtotal), 0);
+      const cashExp = dayExpAll.filter(e => e.payment_method === 'tunai').reduce((acc, e) => acc + Number(e.amount), 0);
+      const drawerCash = openingAmount + cashSales - cashExp;
+
+      document.getElementById('card-income').textContent = formatRupiah(totalIncome);
+      document.getElementById('card-expense').textContent = formatRupiah(totalExpense);
+      document.getElementById('card-diff').textContent = formatRupiah(diff);
+      document.getElementById('card-diff').className = diff < 0
+        ? 'text-lg font-bold text-bata-700 tabular-nums mt-1'
+        : 'text-lg font-bold text-kayu-900 tabular-nums mt-1';
+      document.getElementById('badge-tekor').classList.toggle('hidden', diff >= 0);
+      document.getElementById('card-drawer').textContent = formatRupiah(drawerCash);
+
+      // Gabungkan transaksi tanggal ini untuk daftar cepat
+      const combined = [
+        ...filteredSales.map(s => ({ ...s, _type: 'sale' })),
+        ...filteredExp.map(e => ({ ...e, _type: 'expense' }))
+      ].sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
+
+      document.getElementById('today-count-label').textContent = `${combined.length} catatan`;
+      const listEl = document.getElementById('today-transactions-list');
+
+      if (combined.length === 0) {
+        listEl.innerHTML = `<div class="bg-white border border-krem-200 rounded-2xl p-6 text-center text-sm text-kayu-600">Belum ada catatan pada tanggal ini.</div>`;
+        return;
+      }
+
+      listEl.innerHTML = combined.map(item => renderTransactionCard(item)).join('');
+    }
+
+    function canModifyRecord(record) {
+      if (isOwner()) return true;
+      return record.created_by === state.user.id && record.date === getWibTodayStr();
+    }
+
+    function renderTransactionCard(item) {
+      const recorder = escapeHtml(state.profilesMap[item.created_by] || 'Pengguna');
+      const payBadge = item.payment_method === 'qris'
+        ? `<span class="text-[10px] font-bold px-2 py-0.5 rounded-md bg-blue-50 text-blue-700 border border-blue-200">QRIS</span>`
+        : `<span class="text-[10px] font-bold px-2 py-0.5 rounded-md bg-krem-100 text-kayu-800 border border-krem-300">Tunai</span>`;
+
+      const editable = canModifyRecord(item);
+      const actionsHtml = editable ? `
+        <div class="flex items-center gap-1.5 mt-2 pt-2 border-t border-krem-100 justify-end">
+          <button type="button" onclick="handleEditTransaction('${item._type}', '${item.id}')"
+            class="px-3 py-1.5 rounded-lg bg-krem-100 hover:bg-krem-200 text-kayu-900 text-xs font-semibold">
+            Ubah
+          </button>
+          <button type="button" onclick="handleDeleteTransaction('${item._type}', '${item.id}')"
+            class="px-3 py-1.5 rounded-lg bg-red-50 hover:bg-red-100 text-bata-700 text-xs font-semibold">
+            Hapus
+          </button>
+        </div>
+      ` : '';
+
+      if (item._type === 'sale') {
+        const manualTag = item.price_source === 'manual'
+          ? `<span class="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-amber-100 text-amber-800">Harga manual</span>`
+          : '';
+        return `
+          <div class="bg-white border border-krem-200 rounded-2xl p-3.5">
+            <div class="flex items-start justify-between gap-2">
+              <div>
+                <div class="flex items-center gap-1.5 flex-wrap">
+                  <span class="font-bold text-sm text-kayu-900">${escapeHtml(item.item_name)}</span>
+                  ${payBadge}
+                  ${manualTag}
+                </div>
+                <p class="text-xs text-kayu-600 mt-0.5 tabular-nums">
+                  ${item.qty} × ${formatRupiah(item.unit_price)} • Dicatat: ${recorder}
+                </p>
+              </div>
+              <span class="font-bold text-sm text-daun-700 tabular-nums shrink-0">+${formatRupiah(item.subtotal)}</span>
+            </div>
+            ${actionsHtml}
+          </div>
+        `;
+      } else {
+        return `
+          <div class="bg-white border border-krem-200 rounded-2xl p-3.5">
+            <div class="flex items-start justify-between gap-2">
+              <div>
+                <div class="flex items-center gap-1.5 flex-wrap">
+                  <span class="font-bold text-sm text-kayu-900">${escapeHtml(item.description)}</span>
+                  ${payBadge}
+                </div>
+                <p class="text-xs text-kayu-600 mt-0.5">
+                  ${escapeHtml(item.category)} • Dicatat: ${recorder}
+                </p>
+              </div>
+              <span class="font-bold text-sm text-bata-600 tabular-nums shrink-0">-${formatRupiah(item.amount)}</span>
+            </div>
+            ${actionsHtml}
+          </div>
+        `;
+      }
+    }
+
+    // 7. RENDER TAB RIWAYAT & REKAP PEMILIK
+    function renderHistoryTab() {
+      if (isOwner()) {
+        renderOwnerRecap();
+      }
+
+      const filterFn = (item) => state.historyFilter === 'semua' || item.payment_method === state.historyFilter;
+      const combined = [
+        ...state.sales.filter(filterFn).map(s => ({ ...s, _type: 'sale' })),
+        ...state.expenses.filter(filterFn).map(e => ({ ...e, _type: 'expense' }))
+      ].sort((a, b) => {
+        if (b.date !== a.date) return b.date.localeCompare(a.date);
+        return new Date(b.created_at) - new Date(a.created_at);
+      });
+
+      const container = document.getElementById('history-grouped-list');
+      if (combined.length === 0) {
+        container.innerHTML = `<div class="bg-white border border-krem-200 rounded-2xl p-6 text-center text-sm text-kayu-600">Tidak ada riwayat transaksi yang sesuai filter.</div>`;
+        return;
+      }
+
+      // Kelompokkan per tanggal
+      const groups = {};
+      combined.forEach(item => {
+        if (!groups[item.date]) groups[item.date] = [];
+        groups[item.date].push(item);
+      });
+
+      container.innerHTML = Object.keys(groups).sort((a, b) => b.localeCompare(a)).map(dateStr => {
+        const items = groups[dateStr];
+        const dayIn = items.filter(i => i._type === 'sale').reduce((a, b) => a + Number(b.subtotal), 0);
+        const dayOut = items.filter(i => i._type === 'expense').reduce((a, b) => a + Number(b.amount), 0);
+        const dayDiff = dayIn - dayOut;
+
+        return `
+          <div class="space-y-2">
+            <div class="flex items-center justify-between px-1">
+              <span class="text-xs font-bold text-kayu-800">${formatTanggalIndo(dateStr)}</span>
+              <span class="text-xs font-bold tabular-nums ${dayDiff < 0 ? 'text-bata-700' : 'text-daun-700'}">
+                Selisih: ${formatRupiah(dayDiff)} ${dayDiff < 0 ? '(Tekor)' : ''}
+              </span>
+            </div>
+            <div class="space-y-2">
+              ${items.map(item => renderTransactionCard(item)).join('')}
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderOwnerRecap() {
+      const todayStr = getWibTodayStr();
+      const [y, m, d] = todayStr.split('-').map(Number);
+      const todayUtc = new Date(Date.UTC(y, m - 1, d));
+      const sevenDaysAgoUtc = new Date(todayUtc.getTime() - 6 * 86400000);
+      const sevenDaysAgoStr = sevenDaysAgoUtc.toISOString().slice(0, 10);
+      const monthPrefix = todayStr.slice(0, 7); // YYYY-MM
+
+      const sales7d = state.sales.filter(s => s.date >= sevenDaysAgoStr && s.date <= todayStr);
+      const exp7d = state.expenses.filter(e => e.date >= sevenDaysAgoStr && e.date <= todayStr);
+      const in7d = sales7d.reduce((a, s) => a + Number(s.subtotal), 0);
+      const out7d = exp7d.reduce((a, e) => a + Number(e.amount), 0);
+      const diff7d = in7d - out7d;
+
+      document.getElementById('recap-7d-in').textContent = formatRupiah(in7d);
+      document.getElementById('recap-7d-out').textContent = formatRupiah(out7d);
+      document.getElementById('recap-7d-diff').textContent = formatRupiah(diff7d) + (diff7d < 0 ? ' (Tekor)' : '');
+
+      const salesMonth = state.sales.filter(s => s.date.startsWith(monthPrefix));
+      const expMonth = state.expenses.filter(e => e.date.startsWith(monthPrefix));
+      const inMonth = salesMonth.reduce((a, s) => a + Number(s.subtotal), 0);
+      const outMonth = expMonth.reduce((a, e) => a + Number(e.amount), 0);
+      const diffMonth = inMonth - outMonth;
+
+      document.getElementById('recap-month-in').textContent = formatRupiah(inMonth);
+      document.getElementById('recap-month-out').textContent = formatRupiah(outMonth);
+      document.getElementById('recap-month-diff').textContent = formatRupiah(diffMonth) + (diffMonth < 0 ? ' (Tekor)' : '');
+
+      // Hitung menu terlaris bulan berjalan
+      const menuTotals = {};
+      salesMonth.forEach(s => {
+        const key = s.item_name.trim();
+        if (!menuTotals[key]) menuTotals[key] = { name: key, qty: 0, total: 0 };
+        menuTotals[key].qty += Number(s.qty);
+        menuTotals[key].total += Number(s.subtotal);
+      });
+
+      const sortedTop = Object.values(menuTotals).sort((a, b) => b.qty - a.qty).slice(0, 5);
+      const topEl = document.getElementById('top-menu-list');
+      if (sortedTop.length === 0) {
+        topEl.innerHTML = `<p class="text-xs text-kayu-600">Belum ada penjualan bulan ini.</p>`;
+      } else {
+        topEl.innerHTML = sortedTop.map((m, idx) => `
+          <div class="flex items-center justify-between py-1 border-b border-krem-100 last:border-0">
+            <span class="font-medium text-kayu-900">${idx + 1}. ${escapeHtml(m.name)}</span>
+            <span class="text-xs font-bold text-kayu-700 tabular-nums">${m.qty} pcs (${formatRupiah(m.total)})</span>
+          </div>
+        `).join('');
+      }
+    }
+
+    // 8. RENDER TAB MENU
+    function renderMenuTab() {
+      const container = document.getElementById('menu-list-container');
+      const owner = isOwner();
+
+      if (state.menus.length === 0) {
+        container.innerHTML = `<div class="bg-white border border-krem-200 rounded-2xl p-6 text-center text-sm text-kayu-600">Belum ada menu terdaftar.</div>`;
+        return;
+      }
+
+      container.innerHTML = state.menus.map(menu => {
+        const statusBadge = menu.active
+          ? `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-green-100 text-daun-700">Aktif</span>`
+          : `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-gray-200 text-gray-600">Nonaktif</span>`;
+
+        const ownerActions = owner ? `
+          <div class="flex items-center gap-2 mt-3 pt-2.5 border-t border-krem-100 justify-end">
+            <button type="button" onclick="openEditMenuModal('${menu.id}')"
+              class="px-3 py-1.5 rounded-lg bg-krem-100 hover:bg-krem-200 text-kayu-900 text-xs font-semibold">
+              Ubah Harga/Nama
+            </button>
+            <button type="button" onclick="toggleMenuStatus('${menu.id}', ${!menu.active})"
+              class="px-3 py-1.5 rounded-lg ${menu.active ? 'bg-amber-50 text-amber-800 border border-amber-200' : 'bg-green-50 text-daun-700 border border-green-200'} text-xs font-semibold">
+              ${menu.active ? 'Nonaktifkan' : 'Aktifkan Kembali'}
+            </button>
+          </div>
+        ` : '';
+
+        return `
+          <div class="bg-white border border-krem-200 rounded-2xl p-4 ${menu.active ? '' : 'opacity-65'}">
+            <div class="flex items-center justify-between">
+              <div>
+                <div class="flex items-center gap-2">
+                  <h3 class="font-bold text-base text-kayu-900">${escapeHtml(menu.name)}</h3>
+                  ${statusBadge}
+                </div>
+                <p class="text-xs text-kayu-600 mt-0.5">Satuan: ${escapeHtml(menu.unit)}</p>
+              </div>
+              <span class="font-bold text-base text-kayu-900 tabular-nums">${formatRupiah(menu.default_price)}</span>
+            </div>
+            ${ownerActions}
+          </div>
+        `;
+      }).join('');
+    }
+
+    // 9. LOGIKA FORM PENJUALAN
+    function populateSaleMenuDropdown(selectedMenuId = null) {
+      const select = document.getElementById('sale-menu-select');
+      const activeMenus = state.menus.filter(m => m.active);
+
+      let optionsHtml = activeMenus.map(m =>
+        `<option value="${m.id}" data-price="${m.default_price}" data-name="${escapeHtml(m.name)}">${escapeHtml(m.name)} — ${formatRupiah(m.default_price)}/${escapeHtml(m.unit)}</option>`
+      ).join('');
+
+      optionsHtml += `<option value="__other__">+ Item lain (di luar menu)</option>`;
+      select.innerHTML = optionsHtml;
+
+      if (selectedMenuId) {
+        select.value = selectedMenuId;
+      } else if (activeMenus.length > 0) {
+        select.value = activeMenus[0].id;
+      } else {
+        select.value = '__other__';
+      }
+      syncSalePriceFromSelection();
+    }
+
+    function syncSalePriceFromSelection() {
+      const select = document.getElementById('sale-menu-select');
+      const isOther = select.value === '__other__';
+      const otherWrap = document.getElementById('sale-other-name-wrap');
+      const manualToggleWrap = document.getElementById('manual-price-toggle-wrap');
+      const manualCheckbox = document.getElementById('sale-manual-toggle');
+      const priceInput = document.getElementById('sale-unit-price');
+      const manualHint = document.getElementById('manual-price-hint');
+
+      otherWrap.classList.toggle('hidden', !isOther);
+
+      if (isOther) {
+        manualToggleWrap.classList.add('hidden');
+        manualCheckbox.checked = true;
+        priceInput.readOnly = false;
+        priceInput.classList.remove('bg-krem-100');
+        priceInput.classList.add('bg-white');
+        manualHint.classList.add('hidden');
+      } else {
+        manualToggleWrap.classList.remove('hidden');
+        const selectedOpt = select.options[select.selectedIndex];
+        const menuPrice = selectedOpt ? Number(selectedOpt.dataset.price || 0) : 0;
+
+        if (!manualCheckbox.checked) {
+          priceInput.value = menuPrice || '';
+          priceInput.readOnly = true;
+          priceInput.classList.add('bg-krem-100');
+          priceInput.classList.remove('bg-white');
+          manualHint.classList.add('hidden');
+        } else {
+          priceInput.readOnly = false;
+          priceInput.classList.remove('bg-krem-100');
+          priceInput.classList.add('bg-white');
+          manualHint.classList.remove('hidden');
+        }
+      }
+      updateSaleSubtotalPreview();
+    }
+
+    function updateSaleSubtotalPreview() {
+      const qty = parseInt(document.getElementById('sale-qty').value, 10) || 0;
+      const price = parseInt(document.getElementById('sale-unit-price').value, 10) || 0;
+      const subtotal = qty > 0 && price > 0 ? qty * price : 0;
+      document.getElementById('sale-subtotal-preview').textContent = formatRupiah(subtotal);
+    }
+
+    function openNewSaleModal() {
+      document.getElementById('sale-modal-title').textContent = 'Catat Penjualan';
+      document.getElementById('sale-edit-id').value = '';
+      document.getElementById('sale-date').value = state.activeDate;
+      document.getElementById('sale-qty').value = 1;
+      document.getElementById('sale-other-name').value = '';
+      document.getElementById('sale-manual-toggle').checked = false;
+      document.querySelector('input[name="sale-payment"][value="tunai"]').checked = true;
+      populateSaleMenuDropdown();
+      document.getElementById('sale-modal').classList.remove('hidden');
+    }
+
+    window.handleEditTransaction = function(type, id) {
+      if (type === 'sale') {
+        const item = state.sales.find(s => s.id === id);
+        if (!item) return;
+
+        document.getElementById('sale-modal-title').textContent = 'Ubah Catatan Penjualan';
+        document.getElementById('sale-edit-id').value = item.id;
+        document.getElementById('sale-date').value = item.date;
+        document.getElementById('sale-qty').value = item.qty;
+
+        const menuExistsInActive = item.menu_id && state.menus.some(m => m.id === item.menu_id && m.active);
+        if (menuExistsInActive) {
+          populateSaleMenuDropdown(item.menu_id);
+          const isManual = item.price_source === 'manual';
+          document.getElementById('sale-manual-toggle').checked = isManual;
+          syncSalePriceFromSelection();
+          document.getElementById('sale-unit-price').value = item.unit_price;
+        } else {
+          populateSaleMenuDropdown('__other__');
+          document.getElementById('sale-other-name').value = item.item_name;
+          document.getElementById('sale-unit-price').value = item.unit_price;
+        }
+
+        document.querySelector(`input[name="sale-payment"][value="${item.payment_method}"]`).checked = true;
+        updateSaleSubtotalPreview();
+        document.getElementById('sale-modal').classList.remove('hidden');
+      } else {
+        const item = state.expenses.find(e => e.id === id);
+        if (!item) return;
+
+        document.getElementById('expense-modal-title').textContent = 'Ubah Catatan Pengeluaran';
+        document.getElementById('expense-edit-id').value = item.id;
+        document.getElementById('expense-date').value = item.date;
+        document.getElementById('expense-desc').value = item.description;
+        document.getElementById('expense-category').value = item.category;
+        document.getElementById('expense-amount').value = item.amount;
+        document.querySelector(`input[name="expense-payment"][value="${item.payment_method}"]`).checked = true;
+        document.getElementById('expense-modal').classList.remove('hidden');
+      }
+    };
+
+    window.handleDeleteTransaction = async function(type, id) {
+      const ok = await askConfirm('Yakin ingin menghapus catatan ini? Ringkasan keuangan akan dihitung ulang.');
+      if (!ok) return;
+
+      const table = type === 'sale' ? 'sales' : 'expenses';
+      const { error } = await sb.from(table).delete().eq('id', id);
+      if (error) {
+        showToast('Gagal menghapus: ' + error.message, 'error');
+        return;
+      }
+      showToast('Catatan berhasil dihapus.', 'success');
+      await loadAllData();
+    };
+
+    // 10. LOGIKA MENU (TAMBAH, UBAH, AKTIF/NONAKTIF)
+    function openNewMenuModal() {
+      document.getElementById('menu-modal-title').textContent = 'Tambah Menu Baru';
+      document.getElementById('menu-edit-id').value = '';
+      document.getElementById('menu-name').value = '';
+      document.getElementById('menu-price').value = '';
+      document.getElementById('menu-unit').value = 'pcs';
+      document.getElementById('menu-modal').classList.remove('hidden');
+    }
+
+    window.openEditMenuModal = function(id) {
+      const menu = state.menus.find(m => m.id === id);
+      if (!menu) return;
+      document.getElementById('menu-modal-title').textContent = 'Ubah Menu';
+      document.getElementById('menu-edit-id').value = menu.id;
+      document.getElementById('menu-name').value = menu.name;
+      document.getElementById('menu-price').value = menu.default_price;
+      document.getElementById('menu-unit').value = menu.unit;
+      document.getElementById('menu-modal').classList.remove('hidden');
+    };
+
+    window.toggleMenuStatus = async function(id, nextActive) {
+      const menu = state.menus.find(m => m.id === id);
+      if (!menu) return;
+
+      if (nextActive) {
+        const dup = state.menus.some(m => m.active && m.id !== id && m.name.trim().toLowerCase() === menu.name.trim().toLowerCase());
+        if (dup) {
+          showToast(`Menu aktif dengan nama "${menu.name}" sudah ada.`, 'error');
+          return;
+        }
+      }
+
+      const { error } = await sb.from('menu_items').update({ active: nextActive }).eq('id', id);
+      if (error) {
+        showToast('Gagal mengubah status menu: ' + error.message, 'error');
+        return;
+      }
+      showToast(nextActive ? 'Menu diaktifkan kembali.' : 'Menu dinonaktifkan.', 'success');
+      await loadAllData();
+    };
+
+    // 11. EKSPOR CSV (PEMILIK)
+    function toCsvRow(cells) {
+      return cells.map(val => {
+        const str = String(val ?? '');
+        if (str.includes(',') || str.includes('"') || str.includes('\n')) {
+          return `"${str.replace(/"/g, '""')}"`;
+        }
+        return str;
+      }).join(',');
+    }
+
+    function downloadCsvFile(filename, csvContent) {
+      const bom = '\uFEFF'; // UTF-8 BOM agar Excel membaca karakter dengan rapi
+      const blob = new Blob([bom + csvContent], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    }
+
+    function exportTransactionsCsv() {
+      const header = ['Tanggal', 'Jenis', 'Nama Item / Keterangan', 'Kategori / Sumber Harga', 'Jumlah', 'Harga Satuan', 'Total Nominal', 'Metode Bayar', 'Dicatat Oleh'];
+      const rows = [toCsvRow(header)];
+
+      const allItems = [
+        ...state.sales.map(s => ({
+          date: s.date,
+          type: 'Penjualan',
+          title: s.item_name,
+          meta: s.price_source === 'manual' ? 'Harga Manual' : 'Harga Menu',
+          qty: s.qty,
+          unit_price: s.unit_price,
+          total: s.subtotal,
+          payment: s.payment_method.toUpperCase(),
+          recorder: state.profilesMap[s.created_by] || '-'
+        })),
+        ...state.expenses.map(e => ({
+          date: e.date,
+          type: 'Pengeluaran',
+          title: e.description,
+          meta: e.category,
+          qty: 1,
+          unit_price: e.amount,
+          total: -Math.abs(Number(e.amount)),
+          payment: e.payment_method.toUpperCase(),
+          recorder: state.profilesMap[e.created_by] || '-'
+        }))
+      ].sort((a, b) => b.date.localeCompare(a.date));
+
+      allItems.forEach(r => {
+        rows.push(toCsvRow([r.date, r.type, r.title, r.meta, r.qty, r.unit_price, r.total, r.payment, r.recorder]));
+      });
+
+      downloadCsvFile(`pawon-jadul-transaksi-${getWibTodayStr()}.csv`, rows.join('\n'));
+      showToast('File CSV transaksi berhasil diunduh.', 'success');
+    }
+
+    function exportOpeningCashCsv() {
+      const header = ['Tanggal', 'Modal Awal (Rp)', 'Dicatat Oleh'];
+      const rows = [toCsvRow(header)];
+      state.openingCashList.forEach(m => {
+        rows.push(toCsvRow([m.date, m.amount, state.profilesMap[m.created_by] || '-']));
+      });
+      downloadCsvFile(`pawon-jadul-modal-awal-${getWibTodayStr()}.csv`, rows.join('\n'));
+      showToast('File CSV modal awal berhasil diunduh.', 'success');
+    }
+
+    // 12. EVENT LISTENERS
+    document.addEventListener('DOMContentLoaded', () => {
+      // Login submit
+      document.getElementById('login-form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        if (!sb) {
+          showToast('Konfigurasi Supabase belum diisi.', 'error');
+          return;
+        }
+        const btn = document.getElementById('login-submit-btn');
+        const email = document.getElementById('login-email').value.trim();
+        const password = document.getElementById('login-password').value;
+
+        btn.disabled = true;
+        btn.textContent = 'Memeriksa akun...';
+        try {
+          const { data, error } = await sb.auth.signInWithPassword({ email, password });
+          if (error) throw error;
+          await onUserSignedIn(data.user);
+        } catch (err) {
+          showToast('Gagal masuk: Email atau kata sandi salah.', 'error');
+        } finally {
+          btn.disabled = false;
+          btn.textContent = 'Masuk ke Warung';
+        }
+      });
+
+      // Logout
+      document.getElementById('logout-btn').addEventListener('click', async () => {
+        if (!sb) return;
+        await sb.auth.signOut();
+      });
+
+      // Refresh manual
+      document.getElementById('refresh-btn').addEventListener('click', async () => {
+        showToast('Menyegarkan data...');
+        await loadAllData();
+      });
+
+      // Navigasi Tab Bawah
+      document.querySelectorAll('.nav-tab-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const targetTab = btn.dataset.tab;
+          state.activeTab = targetTab;
+
+          ['hari-ini', 'riwayat', 'menu', 'akun'].forEach(t => {
+            document.getElementById(`tab-${t}`).classList.toggle('hidden', t !== targetTab);
+          });
+
+          document.querySelectorAll('.nav-tab-btn').forEach(b => {
+            const active = b.dataset.tab === targetTab;
+            b.classList.toggle('text-kayu-900', active);
+            b.classList.toggle('font-bold', active);
+            b.classList.toggle('bg-krem-100', active);
+            b.classList.toggle('text-kayu-600', !active);
+            b.classList.toggle('font-medium', !active);
+          });
+        });
+      });
+
+      // Ganti tanggal aktif (Pemilik)
+      document.getElementById('active-date-input').addEventListener('change', (e) => {
+        const val = e.target.value;
+        const wibToday = getWibTodayStr();
+        if (!val || val > wibToday) {
+          showToast('Tanggal masa depan tidak diperbolehkan.', 'error');
+          e.target.value = state.activeDate;
+          return;
+        }
+        state.activeDate = val;
+        renderTodayTab();
+      });
+
+      // Toggle form modal awal
+      document.getElementById('toggle-modal-form-btn').addEventListener('click', () => {
+        document.getElementById('opening-cash-form').classList.toggle('hidden');
+      });
+      document.getElementById('cancel-modal-form-btn').addEventListener('click', () => {
+        document.getElementById('opening-cash-form').classList.add('hidden');
+      });
+
+      // Simpan Modal Awal
+      document.getElementById('opening-cash-form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const btn = document.getElementById('save-modal-btn');
+        const rawVal = document.getElementById('opening-cash-input').value;
+        const amount = Number(rawVal);
+
+        if (rawVal === '' || !Number.isInteger(amount) || amount < 0) {
+          showToast('Modal awal harus bilangan bulat 0 atau lebih.', 'error');
+          return;
+        }
+
+        btn.disabled = true;
+        btn.textContent = 'Menyimpan...';
+        try {
+          const { error } = await sb.from('opening_cash').upsert(
+            { date: state.activeDate, amount },
+            { onConflict: 'date' }
+          );
+          if (error) throw error;
+          document.getElementById('opening-cash-form').classList.add('hidden');
+          showToast('Modal awal berhasil disimpan.', 'success');
+          await loadAllData();
+        } catch (err) {
+          showToast('Gagal menyimpan modal awal: ' + err.message, 'error');
+        } finally {
+          btn.disabled = false;
+          btn.textContent = 'Simpan Modal';
+        }
+      });
+
+      // Filter Ringkasan Hari Ini
+      document.querySelectorAll('.summary-filter-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.summaryFilter = btn.dataset.summaryFilter;
+          document.querySelectorAll('.summary-filter-btn').forEach(b => {
+            const active = b.dataset.summaryFilter === state.summaryFilter;
+            b.className = active
+              ? 'summary-filter-btn px-3 py-1.5 rounded-lg bg-kayu-800 text-white'
+              : 'summary-filter-btn px-3 py-1.5 rounded-lg text-kayu-800';
+          });
+          renderTodayTab();
+        });
+      });
+
+      // Filter Riwayat
+      document.querySelectorAll('.history-filter-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.historyFilter = btn.dataset.historyFilter;
+          document.querySelectorAll('.history-filter-btn').forEach(b => {
+            const active = b.dataset.historyFilter === state.historyFilter;
+            b.className = active
+              ? 'history-filter-btn px-3 py-1.5 rounded-lg bg-kayu-800 text-white'
+              : 'history-filter-btn px-3 py-1.5 rounded-lg text-kayu-800';
+          });
+          renderHistoryTab();
+        });
+      });
+
+      // Buka/Tutup Modal Penjualan
+      document.getElementById('open-sale-btn').addEventListener('click', openNewSaleModal);
+      document.getElementById('close-sale-modal').addEventListener('click', () => {
+        document.getElementById('sale-modal').classList.add('hidden');
+      });
+
+      document.getElementById('sale-menu-select').addEventListener('change', () => {
+        document.getElementById('sale-manual-toggle').checked = false;
+        syncSalePriceFromSelection();
+      });
+
+      document.getElementById('sale-manual-toggle').addEventListener('change', syncSalePriceFromSelection);
+
+      document.getElementById('qty-minus-btn').addEventListener('click', () => {
+        const input = document.getElementById('sale-qty');
+        const cur = parseInt(input.value, 10) || 1;
+        input.value = Math.max(1, cur - 1);
+        updateSaleSubtotalPreview();
+      });
+      document.getElementById('qty-plus-btn').addEventListener('click', () => {
+        const input = document.getElementById('sale-qty');
+        const cur = parseInt(input.value, 10) || 0;
+        input.value = cur + 1;
+        updateSaleSubtotalPreview();
+      });
+      document.getElementById('sale-qty').addEventListener('input', updateSaleSubtotalPreview);
+      document.getElementById('sale-unit-price').addEventListener('input', updateSaleSubtotalPreview);
+
+      // Submit Form Penjualan
+      document.getElementById('sale-form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const btn = document.getElementById('save-sale-btn');
+        const editId = document.getElementById('sale-edit-id').value;
+        const dateVal = isOwner() ? document.getElementById('sale-date').value : getWibTodayStr();
+        const wibToday = getWibTodayStr();
+
+        if (!dateVal || dateVal > wibToday) {
+          showToast('Tanggal masa depan ditolak.', 'error');
+          return;
+        }
+
+        const select = document.getElementById('sale-menu-select');
+        const isOther = select.value === '__other__';
+        const menuId = isOther ? null : select.value;
+        const itemName = isOther
+          ? document.getElementById('sale-other-name').value.trim()
+          : (select.options[select.selectedIndex]?.dataset.name || '').trim();
+
+        const qty = Number(document.getElementById('sale-qty').value);
+        const unitPrice = Number(document.getElementById('sale-unit-price').value);
+        const isManual = isOther || document.getElementById('sale-manual-toggle').checked;
+        const paymentMethod = document.querySelector('input[name="sale-payment"]:checked').value;
+
+        if (!itemName) {
+          showToast('Nama jajanan wajib diisi.', 'error');
+          return;
+        }
+        if (!Number.isInteger(qty) || qty < 1) {
+          showToast('Jumlah harus bilangan bulat minimal 1.', 'error');
+          return;
+        }
+        if (!Number.isInteger(unitPrice) || unitPrice <= 0) {
+          showToast('Harga satuan harus rupiah bulat lebih dari 0.', 'error');
+          return;
+        }
+
+        const payload = {
+          date: dateVal,
+          menu_id: menuId,
+          item_name: itemName,
+          qty,
+          unit_price: unitPrice,
+          price_source: isManual ? 'manual' : 'menu',
+          payment_method: paymentMethod
+        };
+
+        btn.disabled = true;
+        btn.textContent = 'Menyimpan...';
+        try {
+          const query = editId
+            ? sb.from('sales').update(payload).eq('id', editId)
+            : sb.from('sales').insert(payload);
+
+          const { error } = await query;
+          if (error) throw error;
+
+          document.getElementById('sale-modal').classList.add('hidden');
+          showToast(editId ? 'Penjualan berhasil diperbarui.' : 'Penjualan berhasil dicatat.', 'success');
+          await loadAllData();
+        } catch (err) {
+          // Isian form tetap dipertahankan jika gagal
+          showToast('Gagal menyimpan penjualan: ' + err.message, 'error');
+        } finally {
+          btn.disabled = false;
+          btn.textContent = 'Simpan Penjualan';
+        }
+      });
+
+      // Buka/Tutup Modal Pengeluaran
+      document.getElementById('open-expense-btn').addEventListener('click', () => {
+        document.getElementById('expense-modal-title').textContent = 'Catat Pengeluaran';
+        document.getElementById('expense-edit-id').value = '';
+        document.getElementById('expense-date').value = state.activeDate;
+        document.getElementById('expense-desc').value = '';
+        document.getElementById('expense-category').value = 'Bahan Baku';
+        document.getElementById('expense-amount').value = '';
+        document.querySelector('input[name="expense-payment"][value="tunai"]').checked = true;
+        document.getElementById('expense-modal').classList.remove('hidden');
+      });
+      document.getElementById('close-expense-modal').addEventListener('click', () => {
+        document.getElementById('expense-modal').classList.add('hidden');
+      });
+
+      // Submit Form Pengeluaran
+      document.getElementById('expense-form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const btn = document.getElementById('save-expense-btn');
+        const editId = document.getElementById('expense-edit-id').value;
+        const dateVal = isOwner() ? document.getElementById('expense-date').value : getWibTodayStr();
+        const wibToday = getWibTodayStr();
+
+        if (!dateVal || dateVal > wibToday) {
+          showToast('Tanggal masa depan ditolak.', 'error');
+          return;
+        }
+
+        const description = document.getElementById('expense-desc').value.trim();
+        const category = document.getElementById('expense-category').value;
+        const amount = Number(document.getElementById('expense-amount').value);
+        const paymentMethod = document.querySelector('input[name="expense-payment"]:checked').value;
+
+        if (!description) {
+          showToast('Keterangan pengeluaran wajib diisi.', 'error');
+          return;
+        }
+        if (!Number.isInteger(amount) || amount <= 0) {
+          showToast('Nominal pengeluaran harus lebih dari 0.', 'error');
+          return;
+        }
+
+        const payload = {
+          date: dateVal,
+          description,
+          category,
+          amount,
+          payment_method: paymentMethod
+        };
+
+        btn.disabled = true;
+        btn.textContent = 'Menyimpan...';
+        try {
+          const query = editId
+            ? sb.from('expenses').update(payload).eq('id', editId)
+            : sb.from('expenses').insert(payload);
+
+          const { error } = await query;
+          if (error) throw error;
+
+          document.getElementById('expense-modal').classList.add('hidden');
+          showToast(editId ? 'Pengeluaran berhasil diperbarui.' : 'Pengeluaran berhasil dicatat.', 'success');
+          await loadAllData();
+        } catch (err) {
+          showToast('Gagal menyimpan pengeluaran: ' + err.message, 'error');
+        } finally {
+          btn.disabled = false;
+          btn.textContent = 'Simpan Pengeluaran';
+        }
+      });
+
+      // Buka/Tutup Modal Menu
+      document.getElementById('open-menu-modal-btn').addEventListener('click', openNewMenuModal);
+      document.getElementById('close-menu-modal').addEventListener('click', () => {
+        document.getElementById('menu-modal').classList.add('hidden');
+      });
+
+      // Submit Form Menu
+      document.getElementById('menu-form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const btn = document.getElementById('save-menu-btn');
+        const editId = document.getElementById('menu-edit-id').value;
+        const name = document.getElementById('menu-name').value.trim();
+        const defaultPrice = Number(document.getElementById('menu-price').value);
+        const unit = document.getElementById('menu-unit').value.trim() || 'pcs';
+
+        if (!name) {
+          showToast('Nama menu wajib diisi.', 'error');
+          return;
+        }
+        if (!Number.isInteger(defaultPrice) || defaultPrice <= 0) {
+          showToast('Harga default harus lebih dari 0.', 'error');
+          return;
+        }
+
+        // Cek duplikasi nama menu aktif di klien (juga dijaga oleh unique index di DB)
+        const isDuplicate = state.menus.some(m =>
+          m.active && m.id !== editId && m.name.trim().toLowerCase() === name.toLowerCase()
+        );
+        if (isDuplicate) {
+          showToast(`Menu aktif bernama "${name}" sudah ada.`, 'error');
+          return;
+        }
+
+        btn.disabled = true;
+        btn.textContent = 'Menyimpan...';
+        try {
+          const payload = { name, default_price: defaultPrice, unit };
+          const query = editId
+            ? sb.from('menu_items').update(payload).eq('id', editId)
+            : sb.from('menu_items').insert({ ...payload, active: true });
+
+          const { error } = await query;
+          if (error) throw error;
+
+          document.getElementById('menu-modal').classList.add('hidden');
+          showToast(editId ? 'Menu berhasil diperbarui.' : 'Menu baru ditambahkan.', 'success');
+          await loadAllData();
+        } catch (err) {
+          showToast('Gagal menyimpan menu: ' + err.message, 'error');
+        } finally {
+          btn.disabled = false;
+          btn.textContent = 'Simpan Menu';
+        }
+      });
+
+      // Ekspor CSV
+      document.getElementById('export-transactions-csv-btn').addEventListener('click', exportTransactionsCsv);
+      document.getElementById('export-opening-csv-btn').addEventListener('click', exportOpeningCashCsv);
+
+      // Mulai aplikasi
+      initApp();
+    });
+  </script>
+</body>
+</html>
