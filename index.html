@@ -687,10 +687,25 @@
     }
 
     // 2. INISIALISASI SUPABASE CLIENT
-    const isConfigured = SUPABASE_URL.startsWith('https://') && !SUPABASE_URL.includes('ISI-PROJECT-ID');
+    function normalizeSupabaseUrl(rawUrl) {
+      const trimmed = String(rawUrl || '').trim().replace(/\/+$/, '');
+      if (!trimmed.startsWith('https://') || trimmed.includes('ISI-PROJECT-ID')) {
+        return '';
+      }
+      try {
+        const parsed = new URL(trimmed);
+        // Pastikan hanya menggunakan origin (https://<project-ref>.supabase.co) tanpa path tambahan
+        return parsed.origin;
+      } catch (_) {
+        return '';
+      }
+    }
+
+    const cleanSupabaseUrl = normalizeSupabaseUrl(SUPABASE_URL);
+    const isConfigured = Boolean(cleanSupabaseUrl) && Boolean(String(SUPABASE_PUBLISHABLE_KEY || '').trim()) && !String(SUPABASE_PUBLISHABLE_KEY).includes('ISI-ANON');
     let sb = null;
     if (isConfigured && window.supabase) {
-      sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
+      sb = window.supabase.createClient(cleanSupabaseUrl, SUPABASE_PUBLISHABLE_KEY.trim());
     }
 
     // 3. STATE APLIKASI
@@ -1392,6 +1407,9 @@
         btn.disabled = true;
         btn.textContent = 'Memeriksa akun...';
         try {
+          if (!cleanSupabaseUrl.endsWith('.supabase.co')) {
+            throw new Error('Format SUPABASE_URL harus berupa https://<project-id>.supabase.co tanpa path tambahan.');
+          }
           const { data, error } = await sb.auth.signInWithPassword({ email, password });
           if (error) throw error;
           await onUserSignedIn(data.user);
